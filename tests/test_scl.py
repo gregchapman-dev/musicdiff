@@ -65,6 +65,48 @@ class TestScl:
         assert non_common_subsequences == expected_result
 
 
+    def test_non_common_subsequences_myers_shifted(self):
+        # the 1s shift the pairing of the 0s that follow them, the extra 0s at
+        # the end shift it back: everything after the first 0 is one block
+        original = [0, 1, 0, 0, 1, 0, 0]
+        compare_to = [0, 0, 0, 0, 0, 0, 0]
+        original = [[e, e] for e in original]
+        compare_to = [[e, e] for e in compare_to]
+        non_common_subsequences = Comparison._non_common_subsequences_myers(original, compare_to)
+        expected_result = [{"original": [1, 0, 0, 1, 0, 0], "compare_to": [0, 0, 0, 0, 0, 0]}]
+        assert non_common_subsequences == expected_result
+
+
+    def test_merge_shifted_blocks(self):
+        blocks = [[0, 1, 0, 0], [3, 3, 5, 6], [7, 7, 9, 12], [10, 11, 15, 15]]
+        # +1 and -1 compensate; -3 does not compensate -3; +1 then merges
+        # into the -3 before it, and the resulting -2 does not compensate -3
+        assert Comparison._merge_shifted_blocks(blocks) == [[0, 3, 0, 6], [7, 11, 9, 15]]
+
+
+    def test_repeated_identical_measures(self):
+        # one wrong pitch in measures 1 and 4 of six identical measures
+        def score(pitches_per_measure):
+            part = m21.stream.Part()
+            for number, pitches in enumerate(pitches_per_measure, start=1):
+                measure = m21.stream.Measure(number=number)
+                if number == 1:
+                    measure.append(m21.meter.TimeSignature("4/4"))
+                measure.append([m21.note.Note(p, quarterLength=1) for p in pitches])
+                part.append(measure)
+            result = m21.stream.Score()
+            result.append(part)
+            return result
+
+        same, wrong = ["A4"] * 4, ["A4", "A4", "A4", "F#4"]
+        op_list, cost = Comparison.annotated_scores_diff(
+            AnnScore(score([wrong, same, same, wrong, same, same])),
+            AnnScore(score([same] * 6)),
+        )
+        assert [op.name for op in op_list] == ["notedel", "noteins"] * 2
+        assert cost == 10
+
+
     def test_non_common_subsequences_bars1(self):
         # import scores
         score1_path = Path("tests/test_scores/polyphonic_score_1a.mei")
