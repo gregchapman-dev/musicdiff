@@ -339,8 +339,8 @@ class TestScl:
 
 
     def test_musicxml_full_measure_rest_diff1(self):
-        # A complete measure rest in 3/4 is the same whether the file gives it the
-        # whole type or no type.
+        # A complete measure rest in 3/4 is drawn as a whole rest, whether the file
+        # gives it the whole type or no type.
         score1_path = Path("tests/test_scores/musicxml/full_measure_rest_1a.xml")
         score1 = m21.converter.parse(str(score1_path))
         score2_path = Path("tests/test_scores/musicxml/full_measure_rest_1b.xml")
@@ -354,7 +354,8 @@ class TestScl:
 
 
     def test_musicxml_full_measure_rest_diff2(self):
-        # A dotted half rest lasting the 3/4 measure is a complete measure rest too.
+        # A dotted half rest is drawn differently from a complete measure rest,
+        # even when it lasts the whole 3/4 measure.
         score1_path = Path("tests/test_scores/musicxml/full_measure_rest_1a.xml")
         score1 = m21.converter.parse(str(score1_path))
         score2_path = Path("tests/test_scores/musicxml/full_measure_rest_1c.xml")
@@ -363,5 +364,4 @@ class TestScl:
             score_lin1 = AnnScore(score1, detail=detail)
             score_lin2 = AnnScore(score2, detail=detail)
             op_list, cost = Comparison.annotated_scores_diff(score_lin1, score_lin2)
-            assert cost == 0
-            assert len(op_list) == 0
+            assert cost > 0
