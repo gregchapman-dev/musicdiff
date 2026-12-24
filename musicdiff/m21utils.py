@@ -947,6 +947,10 @@ class M21Utils:
             for sp in spannerList:
                 if sp not in spannerBundle:
                     continue
+                if (DetailLevel.includesOrnaments(detail)
+                        and M21Utils.isSingleChordArpeggioMarkSpanner(sp)):
+                    # annotated on its chord, as the ArpeggioMark it is (see AnnNote)
+                    continue
                 if M21Utils.getPrimarySpannerElement(sp) is gn:
                     output.append(sp)
 
@@ -2181,6 +2185,23 @@ class M21Utils:
         detail: DetailLevel | int
     ) -> dict[str, str]:
         return {}
+
+    @staticmethod
+    def isSingleChordArpeggioMarkSpanner(sp: m21.spanner.Spanner) -> bool:
+        # An ArpeggioMarkSpanner spanning a single note or chord is that chord's ArpeggioMark:
+        # MusicXML readers make one of any <arpeggiate number="...">, alone or not.
+        return isinstance(sp, m21.expressions.ArpeggioMarkSpanner) and len(sp) == 1
+
+    @staticmethod
+    def singleChordArpeggioMarkSpannersAsMarks(
+        gn: m21.note.GeneralNote
+    ) -> list[m21.expressions.ArpeggioMark]:
+        # The ArpeggioMarks of the ArpeggioMarkSpanners that span gn alone.
+        return [
+            m21.expressions.ArpeggioMark(sp.type)
+            for sp in gn.getSpannerSites([m21.expressions.ArpeggioMarkSpanner])
+            if M21Utils.isSingleChordArpeggioMarkSpanner(sp)
+        ]
 
     @staticmethod
     def arpeggio_to_string(
