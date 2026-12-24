@@ -269,7 +269,7 @@ class AnnNote(AnnObject):
                     )
                 if DetailLevel.includesArpeggios(detail):
                     # an ArpeggioMarkSpanner spanning this chord alone is its ArpeggioMark
-                    for a in M21Utils.singleChordArpeggioMarks(carrier):
+                    for a in M21Utils.singleChordArpeggioMarkSpannersAsMarks(carrier):
                         self.expressions.append(
                             M21Utils.expression_to_string(a, detail)
                         )
