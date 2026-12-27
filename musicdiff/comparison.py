@@ -965,7 +965,9 @@ class Comparison:
         return Comparison._unit_symbols_diff(original, compare_to, note1, note2, which)
 
     @staticmethod
-    def _unit_symbols_diff(original, compare_to, note1, note2, which) -> tuple[list[DiffOperation], int]:
+    def _unit_symbols_diff(
+        original, compare_to, note1, note2, which
+    ) -> tuple[list[DiffOperation], int]:
         ones_o = [1] * len(original)
         ones_c = [1] * len(compare_to)
 

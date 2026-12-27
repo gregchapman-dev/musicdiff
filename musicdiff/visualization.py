@@ -870,7 +870,7 @@ class Visualization:
                 continue
 
             # pitch
-            if op.name == 'pitchnameedit':
+            if op.name in ('pitchnameedit', 'pitchtypeedit'):
                 assert isinstance(op.obj1, AnnObject)
                 assert isinstance(op.obj2, AnnObject)
                 assert isinstance(op.indexes, tuple)  # both indices must be there
