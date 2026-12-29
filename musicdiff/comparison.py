@@ -227,25 +227,57 @@ class Comparison:
         # get the list of myers diffs
         myers_diff_list = Comparison._myers_diff(
             np.array(original, dtype=np.int64), np.array(compare_to, dtype=np.int64)
-        )[::-1]
-        # retrieve the non common subsequences
-        non_common_subsequences = []
-        non_common_subsequences.append({'original': [], 'compare_to': []})
-        ind = 0
-        for myers_diff in myers_diff_list[::-1]:
+        )
+        # retrieve the non common subsequences, as index ranges
+        # [original_start, original_end, compare_to_start, compare_to_end]
+        blocks: list[list[int]] = []
+        i: int = 0
+        j: int = 0
+        in_block: bool = False
+        for myers_diff in myers_diff_list:
             if myers_diff[0] == 2:  # equal
-                non_common_subsequences.append({'original': [], 'compare_to': []})
-                ind += 1
-            elif myers_diff[0] == 0:  # original step
-                non_common_subsequences[ind]['original'].append(myers_diff[1])
-            elif myers_diff[0] == 1:  # compare to step
-                non_common_subsequences[ind]['compare_to'].append(myers_diff[1])
+                i += 1
+                j += 1
+                in_block = False
+                continue
+            if not in_block:
+                blocks.append([i, i, j, j])
+                in_block = True
+            if myers_diff[0] == 0:  # original step
+                i += 1
+                blocks[-1][1] = i
+            else:  # compare to step
+                j += 1
+                blocks[-1][3] = j
 
-        # remove the empty dicts from the list
-        non_common_subsequences = [
-            s for s in non_common_subsequences if s != {'original': [], 'compare_to': []}
+        return [
+            {
+                'original': [original[k][1] for k in range(o_start, o_end)],
+                'compare_to': [compare_to[k][1] for k in range(c_start, c_end)],
+            }
+            for o_start, o_end, c_start, c_end in Comparison._merge_shifted_blocks(blocks)
         ]
-        return non_common_subsequences
+
+    @staticmethod
+    def _merge_shifted_blocks(blocks: list[list[int]]) -> list[list[int]]:
+        # A block with more elements on one side shifts the pairing of the equal
+        # elements after it. When a later block shifts it back, those elements may
+        # be paired out of place: align the whole stretch, them included, as one block.
+        def shift(block: list[int]) -> int:
+            return (block[1] - block[0]) - (block[3] - block[2])
+
+        merged: list[list[int]] = []
+        for block in blocks:
+            while shift(block) != 0:
+                k: int = len(merged) - 1
+                while k >= 0 and shift(merged[k]) == 0:
+                    k -= 1
+                if k < 0 or (shift(merged[k]) > 0) == (shift(block) > 0):
+                    break
+                block = [merged[k][0], block[1], merged[k][2], block[3]]
+                del merged[k:]
+            merged.append(block)
+        return merged
 
     @staticmethod
     def _non_common_subsequences_of_measures(original_m, compare_to_m):
