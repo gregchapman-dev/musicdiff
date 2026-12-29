@@ -455,6 +455,19 @@ class M21Utils:
 
 
     @staticmethod
+    def get_compared_duration(gn: m21.note.GeneralNote) -> m21.duration.Duration:
+        '''
+        Return the duration whose type and dots are compared for gn.
+        A rest marked as a complete measure rest (MusicXML <rest measure="yes"/>,
+        which music21 reads as fullMeasure=True) is drawn as a whole rest, but
+        without <type> music21 derives its type from its duration (a dotted half
+        in 3/4): it is compared as a whole rest.
+        '''
+        if isinstance(gn, m21.note.Rest) and gn.fullMeasure in (True, 'always'):
+            return m21.duration.Duration('whole')
+        return gn.duration
+
+    @staticmethod
     def get_type_num(duration: m21.duration.Duration) -> float:
         typeStr: str = duration.type
         if typeStr == 'complex':
