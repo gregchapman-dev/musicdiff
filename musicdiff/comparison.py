@@ -14,6 +14,7 @@
 __docformat__ = 'google'
 
 import copy
+from collections import Counter
 from difflib import ndiff
 from functools import lru_cache
 from pathlib import Path
@@ -988,6 +989,58 @@ class Comparison:
         return op_list, cost
 
     @staticmethod
+    def _order_unisons(
+        notes: list[AnnNote],
+        other: list[AnnNote],
+        positions: set[tuple[OffsetQL, str]]
+    ) -> list[AnnNote]:
+        # Reserve identical notes, then shared visual durations, before fallback
+        # matching. Work on copies so the score and the annotated measure stay intact.
+        def duration_key(n: AnnNote) -> tuple[str, str, int]:
+            return n.graceness, n.note_dur_type, n.note_dur_dots
+
+        ordered = notes.copy()
+        for offset, pitch in positions:
+            indices = [
+                i for i, n in enumerate(notes)
+                if n.note_offset == offset and n.pitches[0].name == pitch
+            ]
+            if len(indices) < 2:
+                continue
+            available = [
+                n for n in other if n.note_offset == offset and n.pitches[0].name == pitch
+            ]
+            # Pair black heads with the most flags first, unknown heads last.
+            group = sorted(
+                (notes[i] for i in indices),
+                key=lambda n: (n.note_head, len(n.beamings), n.precomputed_str),
+                reverse=True
+            )
+            exact = Counter((duration_key(n), n.precomputed_str) for n in available)
+            durations = Counter(duration_key(n) for n in available)
+            identical: list[AnnNote] = []
+            remaining: list[AnnNote] = []
+            for n in group:
+                key = (duration_key(n), n.precomputed_str)
+                if exact[key]:
+                    identical.append(n)
+                    exact[key] -= 1
+                    durations[duration_key(n)] -= 1
+                else:
+                    remaining.append(n)
+            shared: list[AnnNote] = []
+            fallback: list[AnnNote] = []
+            for n in remaining:
+                if durations[duration_key(n)]:
+                    shared.append(n)
+                    durations[duration_key(n)] -= 1
+                else:
+                    fallback.append(n)
+            for i, note in zip(indices, identical + shared + fallback):
+                ordered[i] = note
+        return ordered
+
+    @staticmethod
     def _notes_set_distance(
         original: list[AnnNote],
         compare_to: list[AnnNote]
@@ -1001,7 +1054,19 @@ class Comparison:
         '''
         paired_notes: list[tuple[AnnNote, AnnNote]] = []
         unpaired_orig_notes: list[AnnNote] = []
-        unpaired_comp_notes: list[AnnNote] = copy.copy(compare_to)
+
+        # An unknown type can take a later note's exact match as its fallback.
+        # Only reorder unisons involving an inexpressible duration.
+        unknown = {
+            (n.note_offset, n.pitches[0].name)
+            for notes in (original, compare_to) for n in notes
+            if n.note_dur_type == 'inexpressible'
+        }
+        if unknown:
+            unpaired_comp_notes = Comparison._order_unisons(compare_to, original, unknown)
+            original = Comparison._order_unisons(original, compare_to, unknown)
+        else:
+            unpaired_comp_notes = copy.copy(compare_to)
 
         for orig_n in original:
             fallback: AnnNote | None = None

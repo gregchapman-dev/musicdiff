@@ -115,6 +115,9 @@ class AnnNote(AnnObject):
         # fullNameSuffix is only for text output, it is not involved in comparison at all.
         # It is of the form 'Dotted Quarter Rest', etc.
         self.fullNameSuffix: str = general_note.duration.fullName
+        if carrier.duration.type == 'inexpressible':
+            # Keep timing in the description. It cannot tell us which head was printed.
+            self.fullNameSuffix = f'inexpressible ({carrier.duration.quarterLength} QL)'
         if isinstance(general_note, m21.note.Rest):
             self.fullNameSuffix += ' Rest'
         elif isinstance(general_note, m21.chord.ChordBase):
@@ -366,7 +369,9 @@ class AnnNote(AnnObject):
 
         if name == 'head':
             # this is only for 'head', not for '' (head is implied by identifying string)
-            if self.note_head == 4:
+            if self.note_head == M21Utils._INEXPRESSIBLE:
+                string += ', head=unknown'
+            elif self.note_head == 4:
                 string += ', head=normal'
             else:
                 string += f', head={m21.duration.typeFromNumDict[float(self.note_head)]}'

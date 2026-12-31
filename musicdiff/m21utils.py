@@ -48,6 +48,21 @@ class PitchInfo:
 
 
 class M21Utils:
+    # music21 uses 0 for 'zero'. All written types have positive numbers.
+    _INEXPRESSIBLE = -1.0
+
+    @staticmethod
+    def _head_string(duration: m21.duration.Duration) -> str:
+        if duration.type == 'inexpressible':
+            return 'inexpressible'
+        type_number = Fraction(m21.duration.convertTypeToNumber(duration.type))
+        return '4' if type_number >= 4 else str(type_number)
+
+    @staticmethod
+    def _flag_count(type_num: float) -> int:
+        # Only a known type shorter than a quarter implies flags.
+        return int(math.log(type_num / 4, 2)) if type_num > 4 else 0
+
     @staticmethod
     def get_beamings(
         note_list: list[m21.note.GeneralNote],
@@ -64,7 +79,7 @@ class M21Utils:
                     _beam_list.append(n.beams.getTypes())
                 else:
                     type_num: float = M21Utils.get_type_num(n.duration)
-                    nFlags: int = int(math.log(type_num / 4, 2))
+                    nFlags: int = M21Utils._flag_count(type_num)
                     flags: list[str] = ['partial'] * nFlags
                     _beam_list.append(flags)
         return _beam_list
@@ -88,11 +103,7 @@ class M21Utils:
             out_string += 'N'
         # add notehead information (4,2,1,1/2, etc...).
         # 4 means a black note, 2 white, 1 whole etc...
-        type_number = Fraction(m21.duration.convertTypeToNumber(gn.duration.type))
-        if type_number >= 4:
-            out_string += '4'
-        else:
-            out_string += str(type_number)
+        out_string += M21Utils._head_string(gn.duration)
         # add the dot
         n_of_dots = gn.duration.dots
         for _ in range(n_of_dots):
@@ -413,11 +424,7 @@ class M21Utils:
             raise TypeError('The generalNote must be a Chord, a Rest or a Note')
 
         # notehead information (4,2,1,1/2, etc...). 4 means a black note, 2 white, 1 whole etc...
-        type_number = Fraction(m21.duration.convertTypeToNumber(gn.duration.type))
-        if type_number >= 4:
-            note_head = '4'
-        else:
-            note_head = str(type_number)
+        note_head = M21Utils._head_string(gn.duration)
 
         gn_info: dict[str, int | str | list] = {
             'type': gn_type,
@@ -456,7 +463,10 @@ class M21Utils:
 
     @staticmethod
     def get_type_num(duration: m21.duration.Duration) -> float:
+        '''Return the written type number, or -1.0 for an inexpressible duration.'''
         typeStr: str = duration.type
+        if typeStr == 'inexpressible':
+            return M21Utils._INEXPRESSIBLE
         if typeStr == 'complex':
             typeStr = m21.duration.quarterLengthToClosestType(duration.quarterLength)[0]
         typeNum: float = m21.duration.convertTypeToNumber(typeStr)
@@ -499,13 +509,7 @@ class M21Utils:
         # add informations for rests and notes not grouped
         for i, n in enumerate(_beam_list):
             if len(n) == 0:
-                rangeEnd: int | None = None
-                if _type_list[i] != 0:
-                    rangeEnd = int(math.log(_type_list[i] / 4, 2))
-                if rangeEnd is None:
-                    continue
-
-                for ii in range(0, rangeEnd):
+                for ii in range(M21Utils._flag_count(_type_list[i])):
                     if (
                         note_list[i].isRest
                         and len(_beam_list) > i + 1
